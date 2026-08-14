@@ -39,8 +39,15 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const pauseMenuExtra = document.getElementById('pause-menu-extra');
+const resumeBtn = document.getElementById('resume-btn');
+const viewControlsBtn = document.getElementById('view-controls-btn');
+const backToPauseBtn = document.getElementById('back-to-pause-btn');
+const pauseControlsView = document.getElementById('pause-controls-view');
+const startLevelSelect = document.getElementById('start-level-select');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let startLevel = 1;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -232,12 +239,26 @@ function togglePause() {
   if (!paused) {
     lastTime = performance.now();
     loop(lastTime);
+    hidePauseMenu();
   } else {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
     overlay.classList.remove('hidden');
+    showPauseMenu();
   }
+}
+
+function dropIntervalForLevel(lvl) { return Math.max(100, 1000 - (lvl - 1) * 90); }
+
+function showPauseMenu() { pauseMenuExtra.classList.remove('hidden'); hidePauseControls(); }
+function hidePauseMenu() { pauseMenuExtra.classList.add('hidden'); }
+function showPauseControls() { pauseControlsView.classList.remove('hidden'); }
+function hidePauseControls() { pauseControlsView.classList.add('hidden'); }
+function handleEscape() {
+  if (gameOver) return;
+  if (!pauseControlsView.classList.contains('hidden')) { hidePauseControls(); return; }
+  togglePause();
 }
 
 function loop(ts) {
@@ -260,22 +281,24 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  level = startLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = dropIntervalForLevel(startLevel);
   dropAccum = 0;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
+  pauseMenuExtra.classList.add('hidden'); hidePauseControls();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
 document.addEventListener('keydown', e => {
   if (e.code === 'KeyP') { togglePause(); return; }
+  if (e.code === 'Escape') { handleEscape(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
@@ -300,5 +323,9 @@ document.addEventListener('keydown', e => {
 });
 
 restartBtn.addEventListener('click', init);
+resumeBtn.addEventListener('click', togglePause);
+viewControlsBtn.addEventListener('click', showPauseControls);
+backToPauseBtn.addEventListener('click', hidePauseControls);
+startLevelSelect.addEventListener('change', e => { startLevel = parseInt(e.target.value, 10); });
 
 init();
