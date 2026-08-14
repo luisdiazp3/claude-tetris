@@ -27,6 +27,11 @@ const PIECES = [
 ];
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
+const HS_KEY = 'tetris-highscores';
+const COMBO_KEY = 'tetris-best-combo';
+const MAXLINES_KEY = 'tetris-max-lines';
+const MAX_HIGH_SCORES = 5;
+let combo = 0, maxCombo = 0, recordsSaved = false;
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
@@ -35,6 +40,13 @@ const nextCtx = nextCanvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const linesEl = document.getElementById('lines');
 const levelEl = document.getElementById('level');
+const highscoresListEl = document.getElementById('highscores-list');
+const bestComboEl = document.getElementById('best-combo');
+const maxLinesEl = document.getElementById('max-lines');
+const gameoverExtra = document.getElementById('gameover-extra');
+const nameInput = document.getElementById('name-input');
+const saveScoreBtn = document.getElementById('save-score-btn');
+const resetRecordsBtn = document.getElementById('reset-records-btn');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
@@ -109,6 +121,12 @@ function clearLines() {
     level = Math.floor(lines / 10) + 1;
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
+  }
+  if (cleared > 0) {
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+  } else {
+    combo = 0;
   }
 }
 
@@ -224,6 +242,60 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  saveGameOverRecords();
+}
+
+function getHighScores() {
+  try { return JSON.parse(localStorage.getItem(HS_KEY)) || []; } catch { return []; }
+}
+function saveHighScores(list) {
+  localStorage.setItem(HS_KEY, JSON.stringify(list));
+}
+function qualifiesForHighScore(s) {
+  const list = getHighScores();
+  return list.length < MAX_HIGH_SCORES || s > Math.min(...list.map(e => e.score));
+}
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+function renderRecordsPanel(highlightIndex) {
+  const list = getHighScores();
+  highscoresListEl.innerHTML = list.map((e, i) => `<li${i === highlightIndex ? ' class="new-entry"' : ''}>${escapeHtml(e.name)} — ${e.score.toLocaleString()}</li>`).join('');
+  bestComboEl.textContent = localStorage.getItem(COMBO_KEY) || 0;
+  maxLinesEl.textContent = localStorage.getItem(MAXLINES_KEY) || 0;
+}
+function saveGameOverRecords() {
+  if (recordsSaved) return;
+  recordsSaved = true;
+  const bestCombo = parseInt(localStorage.getItem(COMBO_KEY) || '0', 10);
+  if (maxCombo > bestCombo) localStorage.setItem(COMBO_KEY, maxCombo);
+  const bestLines = parseInt(localStorage.getItem(MAXLINES_KEY) || '0', 10);
+  if (lines > bestLines) localStorage.setItem(MAXLINES_KEY, lines);
+  if (qualifiesForHighScore(score)) {
+    gameoverExtra.classList.remove('hidden');
+    nameInput.value = '';
+  } else {
+    renderRecordsPanel();
+  }
+}
+function commitHighScore() {
+  const name = (nameInput.value || 'AAA').slice(0, 12);
+  const list = getHighScores();
+  const entry = { name, score };
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  const trimmed = list.slice(0, MAX_HIGH_SCORES);
+  saveHighScores(trimmed);
+  gameoverExtra.classList.add('hidden');
+  renderRecordsPanel(trimmed.indexOf(entry));
+}
+function resetRecords() {
+  localStorage.removeItem(HS_KEY);
+  localStorage.removeItem(COMBO_KEY);
+  localStorage.removeItem(MAXLINES_KEY);
+  renderRecordsPanel();
 }
 
 function togglePause() {
@@ -260,6 +332,9 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
+  combo = 0;
+  maxCombo = 0;
+  recordsSaved = false;
   level = 1;
   paused = false;
   gameOver = false;
@@ -269,6 +344,7 @@ function init() {
   next = randomPiece();
   spawn();
   updateHUD();
+  gameoverExtra.classList.add('hidden');
   overlay.classList.add('hidden');
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
@@ -302,3 +378,6 @@ document.addEventListener('keydown', e => {
 restartBtn.addEventListener('click', init);
 
 init();
+saveScoreBtn.addEventListener('click', commitHighScore);
+resetRecordsBtn.addEventListener('click', resetRecords);
+renderRecordsPanel();

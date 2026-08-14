@@ -40,6 +40,14 @@
             <li><kbd>P</kbd> pausa</li>
           </ul>
         </div>
+
+        <div class="panel-section highscores">
+          <span class="label">RECORDS</span>
+          <ol id="highscores-list"></ol>
+          <div class="record-row"><span>Mejor combo</span><span id="best-combo">0</span></div>
+          <div class="record-row"><span>Máx. líneas</span><span id="max-lines">0</span></div>
+          <button id="reset-records-btn">Reiniciar récords</button>
+        </div>
       </aside>
     </div>
 
@@ -47,6 +55,11 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <div id="gameover-extra" class="hidden">
+          <p>¡Nuevo récord! Ingresa tu nombre:</p>
+          <input id="name-input" maxlength="12" placeholder="AAA" />
+          <button id="save-score-btn">Guardar</button>
+        </div>
         <button id="restart-btn">Reiniciar</button>
       </div>
     </div>
