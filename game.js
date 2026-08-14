@@ -15,6 +15,18 @@ const COLORS = [
   '#ffb74d', // L - orange
 ];
 
+const THEMES = {
+  retro:  { colors: COLORS, glow: false, rounded: false, pixel: false, gridLine: '#22222e' },
+  neon:   { colors: [null,'#00fff9','#faff00','#e100ff','#00ff85','#ff003c','#5271ff','#ff8c00'], glow: true, rounded: false, pixel: false, gridLine: '#111' },
+  pastel: { colors: [null,'#a8d8ea','#fff5ba','#d4b8e8','#b8e8c8','#f6b8b8','#c2c2f0','#f8d5a3'], glow: false, rounded: true, pixel: false, gridLine: '#eaddd0' },
+  pixel:  { colors: COLORS, glow: false, rounded: false, pixel: true, gridLine: '#22222e' },
+};
+let currentTheme = 'retro';
+try {
+  const savedTheme = localStorage.getItem('tetris-theme');
+  if (savedTheme && THEMES[savedTheme]) currentTheme = savedTheme;
+} catch (e) { /* storage unavailable (e.g. private browsing) — fall back to retro */ }
+
 const PIECES = [
   null,
   [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
@@ -158,18 +170,44 @@ function updateHUD() {
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
+  const theme = THEMES[currentTheme];
+  const color = theme.colors[colorIndex];
   context.globalAlpha = alpha ?? 1;
   context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
+  context.shadowBlur = theme.glow ? 14 : 0;
+  context.shadowColor = color;
+  const px = x * size + 1, py = y * size + 1, s = size - 2;
+  const canRound = theme.rounded && typeof context.roundRect === 'function';
+  if (canRound) {
+    context.beginPath();
+    context.roundRect(px, py, s, s, 6);
+    context.fill();
+  } else {
+    context.fillRect(px, py, s, s);
+  }
+  context.shadowBlur = 0;
   context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  if (canRound) {
+    context.save();
+    context.beginPath();
+    context.roundRect(px, py, s, s, 6);
+    context.clip();
+    context.fillRect(px, py, s, 4);
+    context.restore();
+  } else {
+    context.fillRect(px, py, s, 4);
+  }
+  if (theme.pixel) {
+    context.fillStyle = 'rgba(0,0,0,0.15)';
+    for (let i = 0; i < s; i += 4)
+      for (let j = 0; j < s; j += 4)
+        if ((i / 4 + j / 4) % 2 === 0) context.fillRect(px + i, py + j, 2, 2);
+  }
   context.globalAlpha = 1;
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = THEMES[currentTheme].gridLine;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -216,6 +254,14 @@ function drawNext() {
   for (let r = 0; r < shape.length; r++)
     for (let c = 0; c < shape[r].length; c++)
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
+}
+
+function applyTheme(name) {
+  currentTheme = THEMES[name] ? name : 'retro';
+  try { localStorage.setItem('tetris-theme', currentTheme); } catch (e) { /* storage unavailable */ }
+  document.body.dataset.theme = currentTheme;
+  draw();
+  drawNext();
 }
 
 function endGame() {
@@ -302,3 +348,6 @@ document.addEventListener('keydown', e => {
 restartBtn.addEventListener('click', init);
 
 init();
+document.body.dataset.theme = currentTheme;
+const themeSelect = document.getElementById('theme-select');
+if (themeSelect) themeSelect.value = currentTheme;

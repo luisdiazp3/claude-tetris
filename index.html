@@ -6,7 +6,13 @@
   <title>Tetris</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-theme="retro">
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('tetris-theme');
+      if (savedTheme) document.body.dataset.theme = savedTheme;
+    } catch (e) { /* storage unavailable */ }
+  </script>
   <div class="wrapper">
     <div class="game-container">
       <canvas id="board" width="300" height="600"></canvas>
@@ -28,6 +34,16 @@
         <div class="panel-section">
           <span class="label">NEXT</span>
           <canvas id="next-canvas" width="120" height="120"></canvas>
+        </div>
+
+        <div class="panel-section theme-selector">
+          <span class="label">TEMA</span>
+          <select id="theme-select" onchange="applyTheme(this.value)">
+            <option value="retro">Retro</option>
+            <option value="neon">Neon</option>
+            <option value="pastel">Pastel</option>
+            <option value="pixel">Pixel art</option>
+          </select>
         </div>
 
         <div class="panel-section controls">
